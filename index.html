@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EC2 Control Panel</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a0a2e 50%, #0a0a0a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #e0e0e0;
+        }
+        .container {
+            background: rgba(20, 10, 35, 0.9);
+            border: 1px solid #8b5cf6;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 0 40px rgba(139, 92, 246, 0.3), inset 0 0 60px rgba(139, 92, 246, 0.05);
+            max-width: 450px;
+            width: 90%;
+        }
+        h1 { text-align: center; color: #a78bfa; margin-bottom: 10px; font-size: 1.8rem; text-shadow: 0 0 20px rgba(167, 139, 250, 0.5); }
+        .instance-id {
+            text-align: center; color: #7c3aed; font-family: monospace; font-size: 0.85rem;
+            margin-bottom: 30px; padding: 8px;
+            background: rgba(124, 58, 237, 0.1); border-radius: 8px; border: 1px solid rgba(124, 58, 237, 0.3);
+        }
+        .status-panel {
+            background: rgba(0,0,0,0.4); border: 1px solid #4c1d95;
+            border-radius: 12px; padding: 20px; margin-bottom: 30px; text-align: center;
+        }
+        .status-label { font-size: 0.9rem; color: #9ca3af; margin-bottom: 10px; }
+        .status-value { font-size: 1.5rem; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; }
+        .status-running  { color: #10b981; text-shadow: 0 0 15px rgba(16,185,129,0.5); }
+        .status-stopped  { color: #ef4444; text-shadow: 0 0 15px rgba(239,68,68,0.5); }
+        .status-pending  { color: #f59e0b; text-shadow: 0 0 15px rgba(245,158,11,0.5); }
+        .status-stopping { color: #f97316; text-shadow: 0 0 15px rgba(249,115,22,0.5); }
+        .status-unknown  { color: #6b7280; }
+        .button-group { display: flex; gap: 15px; margin-bottom: 20px; }
+        button {
+            flex: 1; padding: 15px 25px; font-size: 1rem; font-weight: 600;
+            border: none; border-radius: 10px; cursor: pointer;
+            transition: all 0.3s ease; text-transform: uppercase; letter-spacing: 1px;
+        }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-start {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            color: white; box-shadow: 0 4px 15px rgba(16,185,129,0.3);
+        }
+        .btn-start:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(16,185,129,0.5); }
+        .btn-stop {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+            color: white; box-shadow: 0 4px 15px rgba(239,68,68,0.3);
+        }
+        .btn-stop:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(239,68,68,0.5); }
+        .btn-refresh {
+            background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%);
+            color: white; box-shadow: 0 4px 15px rgba(139,92,246,0.3);
+        }
+        .btn-refresh:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(139,92,246,0.5); }
+        .log-panel {
+            background: rgba(0,0,0,0.5); border: 1px solid #4c1d95;
+            border-radius: 10px; padding: 15px; max-height: 150px; overflow-y: auto;
+        }
+        .log-title { font-size: 0.8rem; color: #9ca3af; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+        .log-entry { font-family: monospace; font-size: 0.8rem; color: #c4b5fd; padding: 4px 0; border-bottom: 1px solid rgba(124,58,237,0.2); }
+        .log-entry:last-child { border-bottom: none; }
+        .log-time { color: #6b7280; margin-right: 10px; }
+        .spinner {
+            display: inline-block; width: 20px; height: 20px;
+            border: 2px solid rgba(255,255,255,0.3); border-radius: 50%;
+            border-top-color: #fff; animation: spin 1s ease-in-out infinite;
+            margin-right: 8px; vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .pulse { animation: pulse 2s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>⚡ EC2 Control Panel</h1>
+    <div class="instance-id">i-01cfb0d55a5e8568d</div>
+
+    <div class="status-panel">
+        <div class="status-label">Instance Status</div>
+        <div id="status" class="status-value status-unknown">Loading...</div>
+    </div>
+
+    <div class="button-group">
+        <button id="startBtn" class="btn-start" onclick="controlInstance('start')">▶ Start</button>
+        <button id="stopBtn" class="btn-stop" onclick="controlInstance('stop')">⏹ Stop</button>
+    </div>
+
+    <button id="refreshBtn" class="btn-refresh" onclick="getStatus()" style="width:100%;margin-bottom:20px;">
+        ↻ Refresh Status
+    </button>
+
+    <div class="log-panel">
+        <div class="log-title">Activity Log</div>
+        <div id="log"></div>
+    </div>
+</div>
+
+<script>
+    const API_URL = 'https://e2g7lbkea5.execute-api.ap-northeast-1.amazonaws.com/control';
+    let isLoading = false;
+
+    function addLog(message) {
+        const log = document.getElementById('log');
+        const time = new Date().toLocaleTimeString();
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = `<span class="log-time">${time}</span>${message}`;
+        log.insertBefore(entry, log.firstChild);
+        while (log.children.length > 10) log.removeChild(log.lastChild);
+    }
+
+    function updateStatus(status) {
+        const statusEl = document.getElementById('status');
+        statusEl.textContent = status;
+        statusEl.className = 'status-value status-' + status.toLowerCase();
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn  = document.getElementById('stopBtn');
+        if (status === 'running') {
+            startBtn.disabled = true;
+            stopBtn.disabled  = false;
+        } else if (status === 'stopped') {
+            startBtn.disabled = false;
+            stopBtn.disabled  = true;
+        } else {
+            startBtn.disabled = true;
+            stopBtn.disabled  = true;
+            statusEl.classList.add('pulse');
+        }
+    }
+
+    function setLoading(loading) {
+        isLoading = loading;
+        document.getElementById('refreshBtn').disabled = loading;
+    }
+
+    async function getStatus() {
+        if (isLoading) return;
+        setLoading(true);
+        try {
+            addLog('Fetching status...');
+            const response = await fetch(`${API_URL}?action=status`);
+            const data = await response.json();
+            if (data.status) { updateStatus(data.status); addLog(`Status: ${data.status}`); }
+            else if (data.error) { addLog(`Error: ${data.error}`); }
+        } catch (error) {
+            addLog(`Connection error: ${error.message}`);
+            updateStatus('unknown');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function controlInstance(action) {
+        if (isLoading) return;
+        setLoading(true);
+        const btn = document.getElementById(action === 'start' ? 'startBtn' : 'stopBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = `<span class="spinner"></span>${action === 'start' ? 'Starting...' : 'Stopping...'}`;
+        btn.disabled = true;
+        try {
+            addLog(`Sending ${action} command...`);
+            const response = await fetch(`${API_URL}?action=${action}`);
+            const data = await response.json();
+            if (data.message) { addLog(data.message); setTimeout(pollStatus, 2000); }
+            else if (data.error) { addLog(`Error: ${data.error}`); }
+        } catch (error) {
+            addLog(`Connection error: ${error.message}`);
+        } finally {
+            btn.innerHTML = originalText;
+            setLoading(false);
+        }
+    }
+
+    async function pollStatus() {
+        await getStatus();
+        const status = document.getElementById('status').textContent.toLowerCase();
+        if (status === 'pending' || status === 'stopping') setTimeout(pollStatus, 3000);
+    }
+
+    getStatus();
+    setInterval(getStatus, 30000);
+</script>
+</body>
+</html>
